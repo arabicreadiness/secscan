@@ -1,16 +1,42 @@
 'use strict';
 const crypto = require('crypto');
-const { request, fetchFollow, fetchPinned, tlsInfo, F, hostOf, mask, ipIsPrivate, hostLooksInternal, WEIGHTS, CAPS, MAX_JS_FILES, MAX_JS_BYTES } = require('./lib');
+const { request, fetchFollow, fetchPinned, tlsInfo, F, hostOf, mask, ipIsPrivate, hostLooksInternal, pinHost, clearPins, WEIGHTS, CAPS, MAX_JS_FILES, MAX_JS_BYTES } = require('./lib');
 const { checkHeaders, checkCookies, checkMixed, detectLibs, scanTextForSecrets, scriptUrls } = require('./t1');
 const t2 = require('./t2');
 const t3 = require('./t3');
 
-const SECRET = process.env.SCANNER_SECRET || 'f3a91c7d2b84e6f05a1d9c3b7e2f8a46';
 const SELF_HOSTS = []; // filled at runtime from the request host
 const BUDGET = 9000;
 
-/* ---------- rate limiting (per instance) ---------- */
+/* ---------- pacing limits ---------- */
 const RL = (globalThis.__rl = globalThis.__rl || { ips: new Map(), hourStart: Date.now(), hourCount: 0 });
+const HOURLY_CAP = 60;
+
+/* the hourly ceiling lives in durable storage when the runtime offers it,
+   so it survives cold starts and is shared by every instance */
+let __store, __storeTried = false;
+function store() {
+  if (__storeTried) return __store;
+  __storeTried = true;
+  try {
+    const blobs = require('@netlify/blobs');
+    __store = blobs.getStore({ name: 'secscan-pacing', consistency: 'strong' });
+  } catch (e) { __store = null; }
+  return __store;
+}
+
+async function hourCount(inc) {
+  const s = store();
+  if (!s) return { durable: false, count: null };
+  const key = 'hour-' + Math.floor(Date.now() / 3600000);
+  try {
+    const cur = (await s.get(key, { type: 'json' })) || { n: 0 };
+    if (!inc) return { durable: true, count: cur.n || 0 };
+    cur.n = (cur.n || 0) + 1;
+    await s.setJSON(key, cur);
+    return { durable: true, count: cur.n };
+  } catch (e) { return { durable: false, count: null }; }
+}
 
 function ipOf(req) {
   const xf = req.headers['x-forwarded-for'];
@@ -18,16 +44,21 @@ function ipOf(req) {
   return req.socket && req.socket.remoteAddress ? req.socket.remoteAddress : 'unknown';
 }
 
-function rateLimit(ip, minGap) {
+async function rateLimit(ip, minGap) {
   const gap = minGap || 20000;
   const now = Date.now();
   if (now - RL.hourStart > 3600000) { RL.hourStart = now; RL.hourCount = 0; }
-  if (RL.hourCount >= 60) return { ok: false, reason: 'global', retry: Math.ceil((RL.hourStart + 3600000 - now) / 1000) };
+  const seen = await hourCount(false);
+  const used = seen.durable ? seen.count : RL.hourCount;
+  if (used >= HOURLY_CAP) {
+    return { ok: false, reason: 'global', retry: Math.max(1, 3600 - Math.floor((now % 3600000) / 1000)), used, durable: seen.durable };
+  }
   const last = RL.ips.get(ip) || 0;
-  if (now - last < gap) return { ok: false, reason: 'ip', retry: Math.ceil((gap - (now - last)) / 1000) };
+  if (now - last < gap) return { ok: false, reason: 'ip', retry: Math.ceil((gap - (now - last)) / 1000), used, durable: seen.durable };
   RL.ips.set(ip, now);
-  RL.hourCount++;
-  return { ok: true };
+  const inc = await hourCount(true);
+  const used2 = inc.durable ? inc.count : (++RL.hourCount);
+  return { ok: true, used: used2, durable: inc.durable };
 }
 
 /* ---------- /api/verify has its own budget ---------- */
@@ -61,11 +92,49 @@ async function hostIsPublic(host) {
   return { ok: true, ips };
 }
 
+/* every hop and every script URL passes the same guard before we connect */
+const GUARD = (globalThis.__guard = globalThis.__guard || new Map());
+async function guardHost(host) {
+  const h = canonHost(host);
+  if (GUARD.has(h)) return GUARD.get(h);
+  const g = await hostIsPublic(h);
+  if (g.ok) { pinHost(h, g.ips); GUARD.set(h, g); }
+  return g;
+}
+
+async function guardedFetch(url, opts) {
+  let u;
+  try { u = new URL(url); } catch (e) { return { error: 'bad-url' }; }
+  if (u.protocol !== 'http:' && u.protocol !== 'https:') return { error: 'refused', reason: 'scheme', host: u.hostname };
+  const g = await guardHost(u.hostname);
+  if (!g.ok) return { error: 'refused', reason: g.reason, host: u.hostname };
+  return await request(u.toString(), opts);
+}
+
+async function guardedFollow(url, opts) {
+  let current = url, res = null;
+  for (let i = 0; i < 4; i++) {
+    res = await guardedFetch(current, opts);
+    if (res.error) return res;
+    if (res.status >= 300 && res.status < 400 && res.location) {
+      let next;
+      try { next = new URL(res.location, current).toString(); } catch (e) { break; }
+      current = next;
+      continue;
+    }
+    res.finalUrl = current;
+    return res;
+  }
+  if (res && !res.error) res.finalUrl = current;
+  return res || { error: 'redirect-loop' };
+}
+
 /* re-read the owner's record on every gated call; nothing is carried forward */
 async function verifyRecord(host, visitorToken) {
   if (!/^[a-f0-9]{16,64}$/i.test(String(visitorToken || ''))) return { verified: false, reason: 'token-format' };
   const guard = await hostIsPublic(host);
   if (!guard.ok) return { verified: false, reason: guard.reason };
+  pinHost(host, guard.ips);
   const dns = await t2.dnsQuery('_secscan-verify.' + host, 'TXT');
   if ((dns.answers || []).some((a) => String(a).includes(visitorToken))) return { verified: true, method: 'dns' };
   const r = await request('https://' + host + '/.well-known/secscan-verify.txt', { timeout: 6000, maxBytes: 4096 });
@@ -161,8 +230,17 @@ async function runTier1(host, origin) {
   }
 
   /* the page */
-  const page = await fetchFollow(origin + '/', { maxBytes: 1200000, timeout: 8000 });
+  const page = await guardedFollow(origin + '/', { maxBytes: 1200000, timeout: 8000 });
   facts.requests++;
+  if (page.error === 'refused') {
+    findings.push(F('page-refused', 'medium', 'tls',
+      ['الصفحة تحوّل إلى عنوان غير عام', 'أول طلب عادي للصفحة يُحوَّل إلى عنوان داخلي أو خاص (' + (page.host || '') + ')، فتوقف الفحص هناك. هذه ليست ثغرة في موقعك، لكنها إعداد تحويل غير متوقع.'],
+      ['Page redirects to a non-public address', 'The first ordinary request for the page is redirected to an internal or private address (' + (page.host || '') + '), so the scan stopped there. Not a vulnerability in your site, but an unexpected redirect.'],
+      'راجع قواعد التحويل في السيرفر أو الـ CDN وتأكد أنها لا تشير إلى شبكة داخلية.',
+      'Review the redirect rules on the server or CDN and make sure none point at an internal network.', 'redirect → ' + (page.host || '')));
+    facts.ms = Date.now() - started;
+    return { findings: dedupeInfo(findings), facts };
+  }
   if (page.error) {
     findings.push(F('page-fail', 'high', 'tls',
       ['تعذّر تحميل الصفحة', 'الطلب العادي للصفحة فشل: ' + page.error + '.'],
@@ -192,7 +270,7 @@ async function runTier1(host, origin) {
   const toFetch = libs.concat(sameOrigin, others).slice(0, MAX_JS_FILES);
   for (const s of toFetch) {
     if (Date.now() - started > BUDGET) break;
-    const r = await request(s, { timeout: 5000, maxBytes: MAX_JS_BYTES, headers: { accept: '*/*' } });
+    const r = await guardedFetch(s, { timeout: 5000, maxBytes: MAX_JS_BYTES, headers: { accept: '*/*' } });
     facts.requests++;
     if (r.error || r.status !== 200 || !r.body) continue;
     facts.scripts.push({ url: s, bytes: r.bytes || r.body.length });
@@ -210,7 +288,7 @@ async function runTier1(host, origin) {
     { path: '/.env', id: 'env' }
   ];
   for (const c of checks) {
-    const r = await request(finalOrigin + c.path, { timeout: 5000, maxBytes: 40000 });
+    const r = await guardedFetch(finalOrigin + c.path, { timeout: 5000, maxBytes: 40000 });
     facts.requests++;
     const status = r.error ? 0 : r.status;
     const body = (r.body || '').trim();
@@ -302,16 +380,19 @@ module.exports = async function handler(req, res) {
 
   const ip = ipOf(req);
   const tierEarly = Number(body.tier || 1);
-  const rl = rateLimit(ip, tierEarly === 1 ? 20000 : 1500);
+  clearPins(); GUARD.clear();
+  const rl = await rateLimit(ip, tierEarly === 1 ? 20000 : 1500);
+  const limits = { hourlyCap: HOURLY_CAP, usedInHour: rl.used, durable: !!rl.durable };
   if (!rl.ok) {
     res.setHeader('retry-after', String(rl.retry));
-    return json(res, 429, { ok: false, error: rl.reason === 'global' ? 'hourly cap reached, try later' : 'one scan at a time', retryAfter: rl.retry });
+    return json(res, 429, { ok: false, error: rl.reason === 'global' ? 'hourly cap reached, try later' : 'one scan at a time', retryAfter: rl.retry, limits });
   }
 
   const tier = Number(body.tier || 1);
   const host = canonHost(target.host);
   const guard = await hostIsPublic(host);
   if (!guard.ok) return json(res, 400, { ok: false, error: 'refused: ' + guard.reason, host });
+  pinHost(host, guard.ips);
   const origin = target.origin;
   const verifyToken = String(body.verifyToken || '');
   let verified = false;
@@ -332,7 +413,7 @@ module.exports = async function handler(req, res) {
         score, counts: countsOf(findings), locked: !verified, verified,
         findings: verified ? findings : strip(findings, 1),
         facts: verified ? facts : { requests: facts.requests, ms: facts.ms },
-        checkedAt: new Date().toISOString(), ms: Date.now() - started
+        limits, checkedAt: new Date().toISOString(), ms: Date.now() - started
       });
     }
 
@@ -367,7 +448,7 @@ module.exports = async function handler(req, res) {
       }
       return json(res, 200, {
         ok: true, tier: 2, step, host, score: scoreOf(findings), counts: countsOf(findings),
-        findings, facts, verified: true, checkedAt: new Date().toISOString(), ms: Date.now() - started
+        findings, facts, verified: true, limits, checkedAt: new Date().toISOString(), ms: Date.now() - started
       });
     }
 
@@ -378,19 +459,33 @@ module.exports = async function handler(req, res) {
       const home = await fetchPinned(origin + '/', host, { maxBytes: 300000, timeout: 6000 });
       if (home.crossHostRedirect) return json(res, 409, { ok: false, error: 'refused: the site redirects to another host (' + home.crossHostRedirect + ')', host });
       const { findings, facts } = await t3.tier3(origin, host, home.body);
+      const scanId = crypto.randomBytes(8).toString('hex');
+      const at = new Date().toISOString();
+      const receipt = crypto.createHash('sha256')
+        .update([host, scanId, at, perm.name, perm.email, perm.date, verifyMethod || 'record'].join('|'))
+        .digest('hex').slice(0, 24);
       const logEntry = {
-        kind: 'tier3-scan', host, at: new Date().toISOString(), ip,
+        kind: 'tier3-scan', host, at, ip, scanId, receipt,
         verifiedBy: verifyMethod || 'record',
-        permission: { name: perm.name, email: perm.email, date: perm.date, statement: 'Owner confirms ownership and authorises this passive scan' }
+        permission: { name: perm.name, email: perm.email, date: perm.date, accepted: true, statement: 'Owner confirms ownership and authorises this passive scan' }
       };
+      /* the run log is the record of the declaration: written to the function log,
+         and to durable storage when the runtime offers it */
       console.log('TIER3 ' + JSON.stringify(logEntry));
+      const s3 = store();
+      let recorded = 'function-log';
+      if (s3) {
+        try { await s3.setJSON('perm-' + scanId, logEntry); recorded = 'durable'; } catch (e) { recorded = 'function-log'; }
+      }
       const log = (globalThis.__t3log = globalThis.__t3log || []);
       log.push(logEntry);
       if (log.length > 200) log.shift();
       return json(res, 200, {
         ok: true, tier: 3, host, score: scoreOf(findings), counts: countsOf(findings),
-        findings, facts, verified: true, logId: crypto.createHash('sha1').update(JSON.stringify(logEntry)).digest('hex').slice(0, 12),
-        permission: logEntry.permission, checkedAt: new Date().toISOString(), ms: Date.now() - started
+        findings, facts, verified: true,
+        logId: crypto.createHash('sha1').update(JSON.stringify(logEntry)).digest('hex').slice(0, 12),
+        permission: Object.assign({}, logEntry.permission, { scanId, receipt, recorded }),
+        limits, checkedAt: at, ms: Date.now() - started
       });
     }
 
