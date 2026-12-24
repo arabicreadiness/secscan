@@ -1,0 +1,423 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>فحص — تقرير أمان سلبي لموقعك</title>
+<meta name="description" content="فحص أمان سلبي: الشهادة، الترويسات، الكوكيز، المفاتيح المكشوفة. لا طلبات هجومية، ولا شيء لا يفعله زائر عادي.">
+<style>
+:root{
+  --bg:#080b10; --bg2:#0d121a; --card:#111823; --line:#1e2836; --txt:#e8eef6; --dim:#8fa0b5;
+  --accent:#31d0a5; --accent2:#2b9df0;
+  --crit:#ff4d5e; --high:#ff8b42; --med:#ffce4d; --low:#4dabf7; --info:#8b98a9;
+  --r:14px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--txt)}
+body{font-family:"Segoe UI","Noto Kufi Arabic","Noto Sans Arabic",Tahoma,Arial,sans-serif;line-height:1.65;font-size:16px}
+body[dir=ltr]{font-family:"Segoe UI",system-ui,-apple-system,Arial,sans-serif}
+a{color:var(--accent2)}
+.wrap{max-width:980px;margin:0 auto;padding:0 18px}
+header{border-bottom:1px solid var(--line);background:linear-gradient(180deg,#0a0f16,#080b10)}
+.hd{display:flex;align-items:center;justify-content:space-between;padding:14px 0;gap:12px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:19px;letter-spacing:.2px}
+.dot{width:11px;height:11px;border-radius:50%;background:var(--accent);box-shadow:0 0 14px var(--accent)}
+.lang{border:1px solid var(--line);background:var(--bg2);color:var(--dim);border-radius:999px;padding:7px 14px;cursor:pointer;font-size:13px;font-weight:600}
+.lang:hover{color:var(--txt);border-color:#2c3a4d}
+.hero{padding:44px 0 10px;text-align:center}
+.hero h1{font-size:clamp(26px,5vw,40px);line-height:1.25;margin:0 0 12px;font-weight:800}
+.hero p{color:var(--dim);max-width:620px;margin:0 auto 26px;font-size:16.5px}
+form.scan{display:flex;gap:10px;max-width:640px;margin:0 auto;flex-wrap:wrap}
+form.scan input{flex:1 1 300px;min-width:0;background:var(--card);border:1px solid var(--line);color:var(--txt);border-radius:var(--r);padding:15px 16px;font-size:16px;outline:none}
+form.scan input:focus{border-color:var(--accent)}
+form.scan button{background:var(--accent);color:#04150f;border:0;border-radius:var(--r);padding:15px 26px;font-weight:800;font-size:16px;cursor:pointer}
+form.scan button:disabled{opacity:.55;cursor:progress}
+.legal{margin:18px auto 0;max-width:640px;color:var(--dim);font-size:13px;border:1px dashed var(--line);border-radius:12px;padding:11px 14px;text-align:start}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:20px;margin:16px 0}
+.scorecard{display:flex;gap:22px;align-items:center;flex-wrap:wrap}
+.ring{position:relative;width:132px;height:132px;flex:0 0 auto}
+.ring svg{transform:rotate(-90deg)}
+.ring .num{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.ring .num b{font-size:34px;line-height:1}
+.ring .num span{font-size:11px;color:var(--dim);letter-spacing:.5px}
+.summary{flex:1 1 320px;min-width:260px}
+.summary h2{margin:0 0 4px;font-size:20px}
+.summary .host{color:var(--dim);font-size:14px;word-break:break-all;margin-bottom:12px}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{border-radius:999px;padding:4px 12px;font-size:13px;font-weight:700;border:1px solid transparent}
+.chip.critical{background:rgba(255,77,94,.12);color:var(--crit);border-color:rgba(255,77,94,.35)}
+.chip.high{background:rgba(255,139,66,.12);color:var(--high);border-color:rgba(255,139,66,.35)}
+.chip.medium{background:rgba(255,206,77,.12);color:var(--med);border-color:rgba(255,206,77,.35)}
+.chip.low{background:rgba(77,171,247,.12);color:var(--low);border-color:rgba(77,171,247,.35)}
+.chip.info{background:rgba(139,152,169,.12);color:var(--info);border-color:rgba(139,152,169,.3)}
+.chip.tier{background:rgba(49,208,165,.1);color:var(--accent);border-color:rgba(49,208,165,.3)}
+.lock{border:1px solid rgba(255,206,77,.35);background:linear-gradient(180deg,rgba(255,206,77,.06),transparent)}
+.lock h3{margin:0 0 6px;font-size:18px}
+.lock p{color:var(--dim);margin:0 0 14px;font-size:14.5px}
+.code{background:#060a0f;border:1px solid var(--line);border-radius:10px;padding:11px 13px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px;direction:ltr;text-align:left;word-break:break-all;color:#b9e7d8}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:12px}
+.btn{background:var(--bg2);color:var(--txt);border:1px solid var(--line);border-radius:10px;padding:11px 18px;font-weight:700;font-size:14.5px;cursor:pointer}
+.btn:hover{border-color:#2c3a4d}
+.btn.primary{background:var(--accent);color:#04150f;border-color:var(--accent)}
+.btn.ghost{background:transparent}
+.tiers{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin:18px 0}
+.tier-card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px}
+.tier-card h4{margin:0 0 6px;font-size:16px;display:flex;align-items:center;gap:8px}
+.tier-card p{color:var(--dim);font-size:13.5px;margin:0 0 12px}
+.tier-card.locked{opacity:.72}
+.tier-card.done{border-color:rgba(49,208,165,.4)}
+.finding{border:1px solid var(--line);border-radius:12px;margin:10px 0;background:var(--bg2);overflow:hidden}
+.finding summary{list-style:none;cursor:pointer;padding:14px 16px;display:flex;gap:12px;align-items:flex-start}
+.finding summary::-webkit-details-marker{display:none}
+.sev{width:9px;border-radius:6px;align-self:stretch;flex:0 0 9px}
+.sev.critical{background:var(--crit)}.sev.high{background:var(--high)}.sev.medium{background:var(--med)}.sev.low{background:var(--low)}.sev.info{background:var(--info)}
+.finding .ttl{flex:1;min-width:0}
+.finding .ttl b{display:block;font-size:15.5px;margin-bottom:2px}
+.finding .ttl span{color:var(--dim);font-size:13px}
+.finding .body{padding:0 16px 16px 16px;border-top:1px solid var(--line);margin-top:2px}
+.finding .body h5{margin:14px 0 4px;font-size:13px;color:var(--accent);letter-spacing:.3px;text-transform:uppercase}
+.finding .body p{margin:0;color:#cfdae7;font-size:14.5px}
+.finding .ev{margin-top:10px;font-family:ui-monospace,Menlo,monospace;font-size:12.5px;color:#93a7bd;direction:ltr;text-align:left;background:#060a0f;border:1px solid var(--line);border-radius:8px;padding:9px 11px;word-break:break-all}
+.badge{font-size:11.5px;font-weight:800;letter-spacing:.4px;padding:3px 9px;border-radius:999px;border:1px solid var(--line);color:var(--dim);white-space:nowrap}
+.err{color:var(--crit);font-size:14px;margin-top:10px}
+.permission{display:grid;gap:10px;max-width:520px}
+.permission label{font-size:13.5px;color:var(--dim);display:block;margin-bottom:4px}
+.permission input{width:100%;background:#060a0f;border:1px solid var(--line);border-radius:10px;padding:11px 12px;color:var(--txt);font-size:15px}
+.permission .chk{display:flex;gap:10px;align-items:flex-start;font-size:14px;color:#cfdae7}
+.permission .chk input{width:18px;height:18px;margin-top:3px}
+footer{border-top:1px solid var(--line);margin-top:40px;padding:22px 0 40px;color:var(--dim);font-size:13px}
+footer p{margin:6px 0}
+.spin{display:inline-block;width:15px;height:15px;border:2px solid rgba(255,255,255,.25);border-top-color:#04150f;border-radius:50%;animation:s .7s linear infinite;vertical-align:-3px;margin-inline-end:8px}
+@keyframes s{to{transform:rotate(360deg)}}
+.hidden{display:none!important}
+</style>
+</head>
+<body>
+<header><div class="wrap hd">
+  <div class="brand"><span class="dot"></span><span id="brand">فحص</span></div>
+  <button class="lang" id="langBtn">English</button>
+</div></header>
+
+<main class="wrap">
+  <section class="hero">
+    <h1 id="h1">اعرف ما يراه أي زائر عن موقعك</h1>
+    <p id="sub">تقرير أمان من الخارج: الشهادة، الترويسات، الكوكيز، المفاتيح المكشوفة في ملفاتك العامة. بدون أي طلب هجومي.</p>
+    <form class="scan" id="scanForm">
+      <input id="urlInput" placeholder="https://example.com" autocomplete="off" spellcheck="false" inputmode="url">
+      <button type="submit" id="scanBtn">افحص</button>
+    </form>
+    <div class="legal" id="legal"></div>
+  </section>
+
+  <section id="result" class="hidden">
+    <div class="card scorecard">
+      <div class="ring">
+        <svg width="132" height="132" viewBox="0 0 132 132">
+          <circle cx="66" cy="66" r="58" fill="none" stroke="#1b2432" stroke-width="11"></circle>
+          <circle id="ringArc" cx="66" cy="66" r="58" fill="none" stroke="#31d0a5" stroke-width="11" stroke-linecap="round" stroke-dasharray="364" stroke-dashoffset="364"></circle>
+        </svg>
+        <div class="num"><b id="scoreNum">—</b><span id="scoreLbl">من 100</span></div>
+      </div>
+      <div class="summary">
+        <h2 id="resTitle">نتيجة الفحص</h2>
+        <div class="host" id="resHost"></div>
+        <div class="chips" id="resChips"></div>
+      </div>
+    </div>
+
+    <div class="card lock hidden" id="lockPanel">
+      <h3 id="lockTitle"></h3>
+      <p id="lockText"></p>
+      <div class="code" id="lockToken"></div>
+      <div class="row">
+        <button class="btn primary" id="verifyBtn"></button>
+        <span id="verifyMsg" class="dim" style="color:var(--dim);font-size:13.5px"></span>
+      </div>
+      <div id="lockHelp" style="color:var(--dim);font-size:13.5px;margin-top:12px"></div>
+    </div>
+
+    <div class="tiers" id="tiers"></div>
+
+    <div id="findings"></div>
+    <div id="t2out"></div>
+    <div id="t3out"></div>
+  </section>
+</main>
+
+<footer class="wrap">
+  <p id="footLegal"></p>
+  <p id="footReq"></p>
+</footer>
+
+<script>
+const I18N = {
+  ar:{
+    brand:'فحص', h1:'اعرف ما يراه أي زائر عن موقعك',
+    sub:'تقرير أمان من الخارج: الشهادة، الترويسات، الكوكيز، المفاتيح المكشوفة في ملفاتك العامة. بدون أي طلب هجومي.',
+    scan:'افحص', scanning:'جاري الفحص…', scoreLbl:'من 100', resTitle:'نتيجة الفحص',
+    legal:'الفحص سلبي بالكامل: نطلب صفحتك الرئيسية، وأربعة مسارات عامة فقط، وملفات الجافاسكربت التي تحمّلها صفحتك أصلًا. لا حقن، ولا تخمين مسارات، ولا محاولات دخول.',
+    lockTitle:'النتيجة فقط، حتى تثبت أن الموقع ملكك',
+    lockText:'هذه النسخة تعرض الدرجة وعدد الملاحظات. التفاصيل، معنى كل ملاحظة وطريقة إصلاحها، تُفتح بعد إثبات الملكية.',
+    verify:'تحقّق من الملكية', verifying:'جاري التحقق…',
+    lockHelp:'أضف سجل TXT على <b>_secscan-verify</b> بهذه القيمة، أو ارفع ملفًا على <b>/.well-known/secscan-verify.txt</b> يحتوي نفس السطر. الأمر يستغرق دقيقة.',
+    verified:'تم التحقق ✓', notVerified:'لم أجد السجل بعد.',
+    t1:'الطبقة 1 — أي موقع', t1d:'شهادة، ترويسات، كوكيز، محتوى مختلط، مكتبات قديمة، مفاتيح مكشوفة، ملفات حساسة.',
+    t2:'الطبقة 2 — بعد إثبات الملكية', t2d:'البريد (SPF/DKIM/DMARC)، نسخ احتياطي مكشوف، تقنية الموقع وثغراتها المعروفة، نطاقات فرعية عامة.',
+    t3:'الطبقة 3 — بإذن مكتوب', t3d:'مسارات إدارة، طرق HTTP المعلنة، حد محاولات الدخول، صفحات افتراضية. تسجيل كامل لكل تشغيل.',
+    run:'تشغيل', needVerify:'يحتاج إثبات الملكية أولًا', running:'جاري…',
+    permTitle:'إذن مكتوب قبل الطبقة 3',
+    permText:'الطبقة 3 تلمس أسطحًا حساسة. لا تعمل إلا بإثبات ملكية النطاق وبإقرارك المكتوب هنا، ويُسجَّل الاسم والبريد والتاريخ مع كل تشغيل.',
+    permName:'الاسم', permEmail:'البريد الإلكتروني', permDate:'التاريخ',
+    permCheck:'أقر بأني مالك هذا الموقع وأصرّح بفحصه السلبي في هذا التاريخ.',
+    permRun:'أصرّح وابدأ الطبقة 3',
+    findings:'الملاحظات', noFindings:'لا ملاحظات في هذه الطبقة.',
+    what:'معنى الملاحظة', fix:'كيف تصلحها', evidence:'الدليل',
+    score:'الدرجة', req:'عدد الطلبات:', checked:'آخر فحص:',
+    badUrl:'اكتب عنوانًا صحيحًا مثل https://example.com',
+    rate:'طلبات كثيرة في وقت قصير. انتظر قليلًا ثم أعد المحاولة.',
+    tier:'طبقة', dns:'البريد والشهادات', files:'ملفات النسخ الاحتياطي', subs:'النطاقات الفرعية', cve:'التقنية وثغراتها',
+    footLegal:'كل طلب يخرج من هذا الموقع هو طلب GET عادي بترويسة متصفح عادية. لا شيء هنا يمكن أن يظهر في سجلات موقع كأنه هجوم.',
+    footReq:'الحدود: فحص واحد كل 20 ثانية لكل زائر، 60 فحصًا في الساعة، مهلة قصيرة لكل طلب، وبدون أي إعادة محاولة.'
+  },
+  en:{
+    brand:'Fahs', h1:'See what any visitor can see about your site',
+    sub:'An outside-in security report: certificate, headers, cookies, keys exposed in your public files. No attack requests.',
+    scan:'Scan', scanning:'Scanning…', scoreLbl:'of 100', resTitle:'Scan result',
+    legal:'Fully passive: we request your home page, four public paths, and the JavaScript files your page already loads. No injection, no path guessing, no login attempts.',
+    lockTitle:'Score only, until you prove the site is yours',
+    lockText:'This view shows the score and the number of findings. The details, what each one means and how to fix it, unlock after ownership is proven.',
+    verify:'Verify ownership', verifying:'Checking…',
+    lockHelp:'Add a TXT record on <b>_secscan-verify</b> with this value, or upload a file at <b>/.well-known/secscan-verify.txt</b> containing the same line. It takes a minute.',
+    verified:'Verified ✓', notVerified:'Not found yet.',
+    t1:'Tier 1 — any site', t1d:'Certificate, headers, cookies, mixed content, outdated libraries, exposed keys, sensitive files.',
+    t2:'Tier 2 — after ownership', t2d:'Mail (SPF/DKIM/DMARC), exposed backups, detected stack and its known CVEs, public subdomains.',
+    t3:'Tier 3 — with written permission', t3d:'Admin paths, advertised HTTP methods, login rate limiting, default pages. Every run is logged.',
+    run:'Run', needVerify:'needs ownership first', running:'Running…',
+    permTitle:'Written permission before Tier 3',
+    permText:'Tier 3 touches sensitive surfaces. It runs only with proven ownership plus your written confirmation here, and the name, email and date are logged with every run.',
+    permName:'Name', permEmail:'Email', permDate:'Date',
+    permCheck:'I confirm I own this site and authorise this passive scan on this date.',
+    permRun:'Confirm and run Tier 3',
+    findings:'Findings', noFindings:'No findings in this tier.',
+    what:'What it means', fix:'How to fix it', evidence:'Evidence',
+    score:'Score', req:'Requests made:', checked:'Checked:',
+    badUrl:'Enter a valid address such as https://example.com',
+    rate:'Too many requests. Wait a moment and try again.',
+    tier:'Tier', dns:'Mail and DNS', files:'Backup files', subs:'Subdomains', cve:'Stack and CVEs',
+    footLegal:'Every request this site makes is an ordinary GET with a normal browser User-Agent. Nothing here can look like an attack in a server log.',
+    footReq:'Limits: one scan per 20 seconds per visitor, 60 scans per hour, a short timeout per request, and no retries.'
+  }
+};
+
+let lang = localStorage.getItem('secscan_lang') || 'ar';
+const S = { host:null, proof:null, tier1:null };
+const $ = (id)=>document.getElementById(id);
+const t = (k)=> (I18N[lang][k] !== undefined ? I18N[lang][k] : k);
+
+function applyLang(){
+  document.documentElement.lang = lang;
+  document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
+  $('langBtn').textContent = lang === 'ar' ? 'English' : 'العربية';
+  $('brand').textContent = t('brand');
+  $('h1').textContent = t('h1');
+  $('sub').textContent = t('sub');
+  $('legal').textContent = t('legal');
+  $('scanBtn').textContent = t('scan');
+  $('scoreLbl').textContent = t('scoreLbl');
+  $('footLegal').textContent = t('footLegal');
+  $('footReq').textContent = t('footReq');
+  if (S.tier1) renderResult(S.tier1);
+  renderTiers();
+}
+$('langBtn').onclick = ()=>{ lang = lang==='ar'?'en':'ar'; localStorage.setItem('secscan_lang',lang); applyLang(); };
+
+function sevLabel(s){ return {critical:'CRITICAL',high:'HIGH',medium:'MEDIUM',low:'LOW',info:'INFO'}[s] || s; }
+
+function renderFindings(list, mount, tier){
+  const box = document.createElement('div');
+  if(!list || !list.length){
+    box.innerHTML = '<div class="card" style="color:var(--dim)">'+t('noFindings')+'</div>';
+    mount.appendChild(box); return;
+  }
+  const order = {critical:0,high:1,medium:2,low:3,info:4};
+  list.slice().sort((a,b)=>order[a.sev]-order[b.sev]).forEach(f=>{
+    const d = document.createElement('details');
+    d.className = 'finding';
+    const title = lang==='ar' ? f.title : (f.titleEn||f.title);
+    const what = lang==='ar' ? f.what : (f.whatEn||f.what);
+    const fix = lang==='ar' ? f.fix : (f.fixEn||f.fix);
+    const locked = !what;
+    d.innerHTML = '<summary><span class="sev '+f.sev+'"></span><span class="ttl"><b>'+esc(title)+'</b>'+
+      '<span>'+sevLabel(f.sev)+' · '+esc(f.area)+(f.tier?(' · '+t('tier')+' '+f.tier):'')+'</span></span></summary>'+
+      (locked?'':'<div class="body"><h5>'+t('what')+'</h5><p>'+esc(what)+'</p><h5>'+t('fix')+'</h5><p>'+esc(fix)+'</p>'+
+      (f.ev?'<div class="ev">'+esc(f.ev)+'</div>':'')+'</div>');
+    box.appendChild(d);
+  });
+  mount.appendChild(box);
+}
+
+function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+
+function ringColor(score){ return score>=85?'#31d0a5':score>=65?'#ffce4d':score>=40?'#ff8b42':'#ff4d5e'; }
+
+function renderResult(data){
+  S.tier1 = data;
+  $('result').classList.remove('hidden');
+  $('resHost').textContent = data.host + '  ·  ' + (data.checkedAt||'').replace('T',' ').slice(0,16) + ' UTC';
+  const score = data.score==null?0:data.score;
+  $('scoreNum').textContent = data.locked ? '—' : score;
+  $('scoreNum').style.color = data.locked ? 'var(--dim)' : ringColor(score);
+  const arc = $('ringArc');
+  arc.setAttribute('stroke', ringColor(score));
+  arc.setAttribute('stroke-dashoffset', String(364 - (364*score/100)));
+  const c = data.counts||{};
+  $('resChips').innerHTML = ['critical','high','medium','low','info']
+    .filter(k=>c[k]>0).map(k=>'<span class="chip '+k+'">'+c[k]+' '+sevLabel(k)+'</span>').join('') ||
+    '<span class="chip info">0</span>';
+
+  const lock = $('lockPanel');
+  if(data.locked){
+    lock.classList.remove('hidden');
+    $('lockTitle').textContent = t('lockTitle');
+    $('lockText').textContent = t('lockText');
+    $('verifyBtn').textContent = t('verify');
+    $('lockHelp').innerHTML = t('lockHelp');
+    fetch('/api/verify?host='+encodeURIComponent(data.host)).then(r=>r.json()).then(v=>{
+      $('lockToken').textContent = 'secscan-verify=' + v.token;
+      S.pendingToken = v.token;
+    }).catch(()=>{});
+  } else {
+    lock.classList.add('hidden');
+  }
+
+  $('findings').innerHTML = '';
+  const h = document.createElement('div');
+  h.className='card'; h.style.background='transparent'; h.style.border='0'; h.style.padding='6px 0';
+  h.innerHTML = '<h3 style="margin:0 0 4px;font-size:18px">'+t('findings')+'</h3>'+
+    '<div style="color:var(--dim);font-size:13px">'+t('req')+' '+(data.facts&&data.facts.requests||0)+' · '+(data.ms||0)+'ms</div>';
+  $('findings').appendChild(h);
+  renderFindings(data.findings, $('findings'), 1);
+  renderTiers();
+}
+
+function renderTiers(){
+  const box = $('tiers');
+  if(!box || !S.tier1) return;
+  box.innerHTML = '';
+  const cards = [
+    {n:1,title:t('t1'),desc:t('t1d'),done:true},
+    {n:2,title:t('t2'),desc:t('t2d'),done:S.tier1.verified,run:()=>runTier2()},
+    {n:3,title:t('t3'),desc:t('t3d'),done:S.tier1.verified,run:()=>openPermission()}
+  ];
+  cards.forEach(c=>{
+    const el = document.createElement('div');
+    el.className = 'tier-card ' + (c.done?'done':'locked');
+    el.innerHTML = '<h4><span class="badge">'+t('tier')+' '+c.n+'</span>'+esc(c.title.split('—')[1]||'')+'</h4><p>'+esc(c.desc)+'</p>';
+    if(c.run){
+      const b = document.createElement('button');
+      b.className='btn '+(c.done?'primary':'ghost');
+      b.textContent = c.done ? t('run') : t('needVerify');
+      b.disabled = !c.done;
+      b.onclick = c.run;
+      el.appendChild(b);
+    }
+    box.appendChild(el);
+  });
+}
+
+$('verifyBtn').onclick = async ()=>{
+  const msg = $('verifyMsg');
+  msg.textContent = t('verifying');
+  try{
+    const r = await fetch('/api/verify?host='+encodeURIComponent(S.tier1.host));
+    const v = await r.json();
+    if(v.verified){
+      S.proof = v.token;
+      localStorage.setItem('secscan_proof_'+S.tier1.host, v.token);
+      msg.textContent = t('verified');
+      await scan(S.tier1.host, true);
+    } else {
+      msg.textContent = t('notVerified');
+    }
+  }catch(e){ msg.textContent = 'error'; }
+};
+
+async function runTier2(){
+  const out = $('t2out');
+  out.innerHTML = '<div class="card" style="color:var(--dim)">'+t('running')+'</div>';
+  const steps = [['dns',t('dns')],['files',t('files')],['subs',t('subs')],['cve',t('cve')]];
+  out.innerHTML = '';
+  for(const [step,label] of steps){
+    const box = document.createElement('div');
+    box.className='card';
+    box.innerHTML = '<h3 style="margin:0 0 10px;font-size:16px">'+esc(label)+' <span class="badge">'+t('tier')+' 2</span></h3><div style="color:var(--dim)">'+t('running')+'</div>';
+    out.appendChild(box);
+    try{
+      const r = await fetch('/api/scan',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({url:'https://'+S.tier1.host,tier:2,step,proof:S.proof})});
+      const d = await r.json();
+      box.innerHTML = '<h3 style="margin:0 0 10px;font-size:16px">'+esc(label)+' <span class="badge">'+t('tier')+' 2</span></h3>';
+      if(!d.ok){ box.innerHTML += '<div class="err">'+esc(d.error||'error')+'</div>'; continue; }
+      if(!d.findings || !d.findings.length){ box.innerHTML += '<div style="color:var(--dim)">'+t('noFindings')+'</div>'; }
+      else renderFindings(d.findings, box, 2);
+    }catch(e){ box.innerHTML += '<div class="err">'+esc(e.message)+'</div>'; }
+  }
+}
+
+function openPermission(){
+  const out = $('t3out');
+  const today = new Date().toISOString().slice(0,10);
+  out.innerHTML = '<div class="card"><h3 style="margin:0 0 6px">'+t('permTitle')+'</h3><p style="color:var(--dim);font-size:14px;margin:0 0 14px">'+t('permText')+'</p>'+
+  '<div class="permission">'+
+  '<div><label>'+t('permName')+'</label><input id="pName" autocomplete="name"></div>'+
+  '<div><label>'+t('permEmail')+'</label><input id="pEmail" type="email" autocomplete="email"></div>'+
+  '<div><label>'+t('permDate')+'</label><input id="pDate" type="date" value="'+today+'"></div>'+
+  '<label class="chk"><input type="checkbox" id="pChk"><span>'+t('permCheck')+'</span></label>'+
+  '<div class="row"><button class="btn primary" id="pRun">'+t('permRun')+'</button></div></div></div>';
+  $('pRun').onclick = async ()=>{
+    const perm = {name:$('pName').value.trim(), email:$('pEmail').value.trim(), date:$('pDate').value, accepted:$('pChk').checked};
+    if(!perm.accepted || !perm.name || !perm.email) return;
+    out.innerHTML = '<div class="card" style="color:var(--dim)">'+t('running')+'</div>';
+    try{
+      const r = await fetch('/api/scan',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({url:'https://'+S.tier1.host,tier:3,proof:S.proof,permission:perm})});
+      const d = await r.json();
+      out.innerHTML = '';
+      const box = document.createElement('div'); box.className='card';
+      box.innerHTML = '<h3 style="margin:0 0 8px;font-size:16px">'+t('t3')+' <span class="badge">'+t('tier')+' 3</span></h3>'+
+        (d.ok ? '<div style="color:var(--dim);font-size:13px;margin-bottom:8px">log: '+esc(d.logId||'')+' · '+esc((d.permission&&d.permission.date)||'')+'</div>' : '<div class="err">'+esc(d.error||'error')+'</div>');
+      out.appendChild(box);
+      if(d.ok && d.findings && d.findings.length) renderFindings(d.findings, box, 3);
+      else if(d.ok) box.innerHTML += '<div style="color:var(--dim)">'+t('noFindings')+'</div>';
+    }catch(e){ out.innerHTML = '<div class="card err">'+esc(e.message)+'</div>'; }
+  };
+}
+
+async function scan(rawUrl, silent){
+  const url = String(rawUrl||'').trim();
+  if(!url) return;
+  if(!silent){ $('result').classList.add('hidden'); }
+  const btn = $('scanBtn');
+  btn.disabled = true; btn.innerHTML = '<span class="spin"></span>'+t('scanning');
+  $('t2out').innerHTML = ''; $('t3out').innerHTML = '';
+  try{
+    const proof = localStorage.getItem('secscan_proof_'+(url.replace(/^https?:\/\//,'').split('/')[0].replace(/^www\./,'')) || '');
+    const r = await fetch('/api/scan',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({url, tier:1, proof})});
+    const d = await r.json();
+    if(!d.ok){
+      $('result').classList.remove('hidden');
+      $('findings').innerHTML = '<div class="card err">'+esc(d.error==='bad url'?t('badUrl'):(r.status===429?t('rate'):(d.error||'error')))+'</div>';
+    } else {
+      renderResult(d);
+    }
+  }catch(e){
+    $('result').classList.remove('hidden');
+    $('findings').innerHTML = '<div class="card err">'+esc(e.message)+'</div>';
+  }
+  btn.disabled = false; btn.textContent = t('scan');
+}
+
+$('scanForm').onsubmit = (e)=>{ e.preventDefault(); scan($('urlInput').value); };
+
+applyLang();
+</script>
+</body>
+</html>
