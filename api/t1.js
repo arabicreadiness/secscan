@@ -260,17 +260,42 @@ function detectLibs(html) {
 }
 
 /* ---------------- secrets in public bundles ---------------- */
+
+/* Shannon entropy per character. A generated credential sits well above 4;
+   words, class names and English phrases sit below it. */
+function entropy(s) {
+  const counts = new Map();
+  for (const ch of s) counts.set(ch, (counts.get(ch) || 0) + 1);
+  let h = 0;
+  for (const v of counts.values()) { const p = v / s.length; h -= p * Math.log2(p); }
+  return h;
+}
+
+/* A credential body is a long random run, not a phrase: it carries digits and
+   upper and lower case, it is not built from hyphen-separated words, and its
+   character mix is too varied to be a class name. */
+function looksGenerated(s, minLen, opts) {
+  opts = opts || {};
+  if (!s || s.length < minLen) return false;
+  if (s.includes('__')) return false;
+  if ((s.match(/-/g) || []).length > 2) return false;
+  if (opts.needDigit !== false && !/[0-9]/.test(s)) return false;
+  if (opts.needUpper !== false && !/[A-Z]/.test(s)) return false;
+  if (opts.needLower !== false && !/[a-z]/.test(s)) return false;
+  return entropy(s) >= (opts.minEntropy || 4.0);
+}
+
 const PATTERNS = [
-  { id: 'stripe_live_secret', name: 'Stripe secret key (live)', sev: 'critical', re: /\bsk_live_[0-9a-zA-Z]{16,}\b/g, what: 'مفتاح Stripe السري الحقيقي. من يحصل عليه يستطيع تحويل الأموال واسترداد المدفوعات وقراءة بيانات العملاء.' },
-  { id: 'stripe_test_secret', name: 'Stripe secret key (test)', sev: 'high', re: /\bsk_test_[0-9a-zA-Z]{16,}\b/g, what: 'مفتاح Stripe السري لوضع الاختبار. لا يحوّل أموالًا لكنه يكشف حساب الاختبار كاملًا.' },
-  { id: 'stripe_restricted', name: 'Stripe restricted key', sev: 'critical', re: /\brk_live_[0-9a-zA-Z]{16,}\b/g, what: 'مفتاح Stripe مقيّد لكنه حقيقي، وصلاحياته تحدد حجم الضرر.' },
-  { id: 'aws_key', name: 'AWS access key id', sev: 'critical', re: /\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/g, what: 'معرّف مفتاح AWS. مع المفتاح السري المقابل يفتح حساب السحابة: بيانات، فواتير، وخوادم.' },
-  { id: 'github_token', name: 'GitHub token', sev: 'critical', re: /\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{36}\b|\bgithub_pat_[A-Za-z0-9_]{22,}\b/g, what: 'توكن GitHub يفتح المستودعات باسم صاحب التوكن، وقد يسمح بالدفع إلى الفرع الرئيسي.' },
-  { id: 'openai_key', name: 'OpenAI API key', sev: 'critical', re: /\bsk-(?:proj-)?[A-Za-z0-9_-]{32,}\b/g, what: 'مفتاح OpenAI يُستخدم على حساب صاحبه بلا سقف واضح، والفاتورة تصل إليه.' },
-  { id: 'sendgrid', name: 'SendGrid API key', sev: 'critical', re: /\bSG\.[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]{43}\b/g, what: 'مفتاح إرسال بريد. من يحصل عليه يستطيع إرسال بريد باسم النطاق وحرق سمعته.' },
-  { id: 'mailgun', name: 'Mailgun API key', sev: 'critical', re: /\bkey-[0-9a-zA-Z]{32}\b/g, what: 'مفتاح Mailgun يسمح بإرسال بريد باسم النطاق.' },
-  { id: 'twilio', name: 'Twilio API key', sev: 'critical', re: /\bSK[0-9a-f]{32}\b/g, what: 'مفتاح Twilio يسمح بإرسال رسائل واتصالات على حسابك، والفاتورة عليك.' },
-  { id: 'slack_token', name: 'Slack token', sev: 'critical', re: /\bxox[baprs]-[0-9A-Za-z-]{10,}\b/g, what: 'توكن Slack يفتح مساحة العمل: الرسائل والقنوات وأحيانًا الملفات.' },
+  { id: 'stripe_live_secret', name: 'Stripe secret key (live)', sev: 'critical', re: /\bsk_live_[0-9a-zA-Z]{16,}\b/g, check: (m) => looksGenerated(m.slice(8), 16), what: 'مفتاح Stripe السري الحقيقي. من يحصل عليه يستطيع تحويل الأموال واسترداد المدفوعات وقراءة بيانات العملاء.' },
+  { id: 'stripe_test_secret', name: 'Stripe secret key (test)', sev: 'high', re: /\bsk_test_[0-9a-zA-Z]{16,}\b/g, check: (m) => looksGenerated(m.slice(8), 16), what: 'مفتاح Stripe السري لوضع الاختبار. لا يحوّل أموالًا لكنه يكشف حساب الاختبار كاملًا.' },
+  { id: 'stripe_restricted', name: 'Stripe restricted key', sev: 'critical', re: /\brk_live_[0-9a-zA-Z]{16,}\b/g, check: (m) => looksGenerated(m.slice(8), 16), what: 'مفتاح Stripe مقيّد لكنه حقيقي، وصلاحياته تحدد حجم الضرر.' },
+  { id: 'aws_key', name: 'AWS access key id', sev: 'critical', re: /\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/g, check: (m) => looksGenerated(m.slice(4), 16, { needLower: false, minEntropy: 3.4 }), what: 'معرّف مفتاح AWS. مع المفتاح السري المقابل يفتح حساب السحابة: بيانات، فواتير، وخوادم.' },
+  { id: 'github_token', name: 'GitHub token', sev: 'critical', re: /\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{36}\b|\bgithub_pat_[A-Za-z0-9_]{22,}\b/g, check: (m) => looksGenerated(m.replace(/^github_pat_/, '').slice(4), 22, { minEntropy: 3.8 }), what: 'توكن GitHub يفتح المستودعات باسم صاحب التوكن، وقد يسمح بالدفع إلى الفرع الرئيسي.' },
+  { id: 'openai_key', name: 'OpenAI API key', sev: 'critical', re: /\bsk-(?:proj-|svcacct-|admin-)?[A-Za-z0-9_-]{20,}\b/g, check: (m) => { const x = /^sk-(proj-|svcacct-|admin-)?(.+)$/.exec(m); return !!x && looksGenerated(x[2], x[1] ? 20 : 32); }, what: 'مفتاح OpenAI يُستخدم على حساب صاحبه بلا سقف واضح، والفاتورة تصل إليه.' },
+  { id: 'sendgrid', name: 'SendGrid API key', sev: 'critical', re: /\bSG\.[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]{43}\b/g, check: (m) => looksGenerated(m.slice(3).replace('.', ''), 40, { minEntropy: 3.8 }), what: 'مفتاح إرسال بريد. من يحصل عليه يستطيع إرسال بريد باسم النطاق وحرق سمعته.' },
+  { id: 'mailgun', name: 'Mailgun API key', sev: 'critical', re: /\bkey-[0-9a-zA-Z]{32}\b/g, check: (m) => looksGenerated(m.slice(4), 32), what: 'مفتاح Mailgun يسمح بإرسال بريد باسم النطاق.' },
+  { id: 'twilio', name: 'Twilio API key', sev: 'critical', re: /\bSK[0-9a-f]{32}\b/g, check: (m) => looksGenerated(m.slice(2), 32, { needUpper: false, minEntropy: 3.4 }), what: 'مفتاح Twilio يسمح بإرسال رسائل واتصالات على حسابك، والفاتورة عليك.' },
+  { id: 'slack_token', name: 'Slack token', sev: 'critical', re: /\bxox[baprs]-[0-9A-Za-z-]{10,}\b/g, check: (m) => looksGenerated(m.slice(5), 10, { needUpper: false, minEntropy: 3.5 }), what: 'توكن Slack يفتح مساحة العمل: الرسائل والقنوات وأحيانًا الملفات.' },
   { id: 'google_oauth_secret', name: 'Google OAuth client secret', sev: 'critical', re: /\bGOCSPX-[A-Za-z0-9_-]{28}\b/g, what: 'سر عميل Google OAuth، يُستخدم لانتحال تطبيقك في شاشة تسجيل الدخول.' },
   { id: 'private_key', name: 'Private key block', sev: 'critical', re: /-----BEGIN (?:RSA |EC |OPENSSH |DSA |PGP )?PRIVATE KEY-----/g, what: 'مفتاح خاص كامل داخل ملف عام. أي شيء يحمي هذا المفتاح صار مكشوفًا.' },
   { id: 'firebase_db_secret', name: 'Firebase legacy database secret', sev: 'critical', re: /"?(?:databaseSecret|db_secret)"?\s*[:=]\s*"?([A-Za-z0-9_-]{20,})/g, what: 'سر قاعدة Firebase القديم، يتجاوز قواعد الأمان بالكامل.' },
@@ -287,6 +312,7 @@ function scanTextForSecrets(text, fileUrl, out, seen) {
     while ((m = p.re.exec(text)) !== null && hits < 3) {
       hits++;
       const raw = m[1] && p.id === 'firebase_db_secret' ? m[1] : m[0];
+      if (p.check && !p.check(raw)) continue;
       if (p.id === 'supabase_jwt') {
         const payload = decodeJwt(raw);
         const role = payload && payload.role ? String(payload.role) : '';
