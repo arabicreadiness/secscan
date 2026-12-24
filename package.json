@@ -1,0 +1,13 @@
+{
+  "name": "secscan",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Passive website security scanner",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
