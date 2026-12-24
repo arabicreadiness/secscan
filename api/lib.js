@@ -15,6 +15,13 @@ const MAX_JS_BYTES = 350000;
 const WEIGHTS = { critical: 25, high: 12, medium: 6, low: 2, info: 0 };
 const CAPS = { tls: 30, headers: 38, cookies: 12, mixed: 12, libs: 12, files: 30, secrets: 45 };
 
+/* host -> addresses that already passed the public-IP guard.
+   Requests to a pinned host connect to that address, so DNS cannot be swapped
+   between the guard and the connection (rebinding). */
+const PINS = new Map();
+function pinHost(host, ips) { if (host && ips && ips.length) PINS.set(String(host).toLowerCase(), ips.map(String)); }
+function clearPins() { PINS.clear(); }
+
 function request(url, opts) {
   opts = opts || {};
   return new Promise((resolve) => {
@@ -22,18 +29,21 @@ function request(url, opts) {
     try { u = new URL(url); } catch (e) { return resolve({ error: 'bad-url' }); }
     const mod = u.protocol === 'http:' ? http : https;
     const started = Date.now();
+    const pin = PINS.get(String(u.hostname).toLowerCase());
+    const connectHost = (pin && pin.length) ? pin[0] : u.hostname;
     const maxBytes = opts.maxBytes || MAX_HTML;
     let req;
     try {
       req = mod.request({
         protocol: u.protocol,
-        hostname: u.hostname,
+        hostname: connectHost,
         port: u.port || (u.protocol === 'http:' ? 80 : 443),
         path: u.pathname + u.search,
         method: opts.method || 'GET',
         servername: u.hostname,
         timeout: opts.timeout || REQ_TIMEOUT,
         headers: Object.assign({
+          host: u.host,
           'user-agent': UA,
           accept: opts.accept || 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8',
           'accept-language': 'en-US,en;q=0.9,ar;q=0.8',
@@ -200,5 +210,7 @@ async function fetchPinned(url, host, opts) {
 }
 
 module.exports.fetchPinned = fetchPinned;
+module.exports.pinHost = pinHost;
+module.exports.clearPins = clearPins;
 module.exports.ipIsPrivate = ipIsPrivate;
 module.exports.hostLooksInternal = hostLooksInternal;
