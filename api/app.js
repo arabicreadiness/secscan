@@ -1390,6 +1390,7 @@ module.exports = async function handler(req, res) {
   const tier = Number(body.tier || 1);
   const host = target.host.replace(/^www\./, "");
   const origin = target.origin;
+  if (tier === 2 || tier === 3) return json(res, 403, { ok: false, error: "tier temporarily unavailable", host, tier });
   const verified = proofValid(host, body.proof);
   const started = Date.now();
   try {
